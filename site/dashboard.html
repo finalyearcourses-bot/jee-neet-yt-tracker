@@ -43,7 +43,7 @@ const fmt = v => v == null || Number.isNaN(v) ? '–' : nf.format(v);
 const DAY = 864e5, TYPES = ['Long', 'Short', 'Live'];
 // The same file is published once per category; the file name picks it.
 const page = location.pathname.split('/').pop().replace('.html', '').toLowerCase();
-const exam = ['JEE', 'NEET', 'Foundation', 'Olympiad'].find(c => c.toLowerCase() === page) || 'JEE';
+const exam = ['JEE', 'NEET', 'Foundation', 'Olympiad', 'Boards', 'CUET'].find(c => c.toLowerCase() === page) || 'JEE';
 const other = exam === 'JEE' ? /\bNEET\b/i : /\bJEE\b/i, own = new RegExp(`\\b${exam}\\b`, 'i');
 document.title = `${exam} YouTube tracker`;
 document.querySelector('h1').textContent = document.title;

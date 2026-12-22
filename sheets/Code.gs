@@ -12,6 +12,8 @@ function refresh() {
   buildSummary_(history, 'NEET');
   buildSummary_(history, 'Foundation');
   buildSummary_(history, 'Olympiad');
+  buildSummary_(history, 'Boards');
+  buildSummary_(history, 'CUET');
 }
 
 function setup() {

@@ -40,6 +40,8 @@ jobs:
           cp site/dashboard.html _site/neet.html
           cp site/dashboard.html _site/foundation.html
           cp site/dashboard.html _site/olympiad.html
+          cp site/dashboard.html _site/boards.html
+          cp site/dashboard.html _site/cuet.html
           cp data/*.csv _site/data/ 2>/dev/null || true
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,6 +1,6 @@
 # Exam prep YouTube tracker
 
-Daily public stats for JEE, NEET, Foundation and Olympiad YouTube channels: growth and upload strategy.
+Daily public stats for JEE, NEET, Foundation, Olympiad, Boards and CUET YouTube channels: growth and upload strategy.
 
 ## Setup
 1. In Google Cloud Console, enable **YouTube Data API v3** and create an API key (restrict it to that API).
