@@ -78,6 +78,10 @@ def main():
             missing.append(c["handle"])
             continue
         ch, st = found[0], found[0]["statistics"]
+        if int(st.get("subscriberCount") or 0) < 1000 and not st.get("hiddenSubscriberCount"):
+            # A near-empty channel is almost always someone else holding a look-alike handle.
+            missing.append(c["handle"])
+            continue
         daily.append({**c, "date": today, "yt_title": ch["snippet"]["title"],
                       "subscribers": "" if st.get("hiddenSubscriberCount") else st.get("subscriberCount", ""),
                       "views": st.get("viewCount", 0), "videos": st.get("videoCount", 0)})

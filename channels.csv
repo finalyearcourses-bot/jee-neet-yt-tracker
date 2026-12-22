@@ -1,32 +1,36 @@
 name,handle,exam,brand
 Physics Wallah,@PhysicsWallah,Both,PW
-JEE Wallah,@JEEWallah,JEE,PW
-Competition Wallah,@CompetitionWallah,Both,PW
-NEET Wallah,@NEETWallah,NEET,PW
-Unacademy JEE,@UnacademyJEE,JEE,Unacademy
-Unacademy Atoms,@UnacademyAtoms,JEE,Unacademy
+JEE Wallah,@PW-JEEWallah,JEE,PW
+Competition Wallah (PW NEET),@PW-NEETWallah,NEET,PW
+Unacademy JEE,@Unacademy_JEE,JEE,Unacademy
+Unacademy JEE,@UnacademyJEEOfficial,JEE,Unacademy
+Unacademy Atoms,@UnacademyAtomsJEE,JEE,Unacademy
+Unacademy Atoms,@JEELegends,JEE,Unacademy
 Unacademy NEET,@UnacademyNEET,NEET,Unacademy
-Vedantu JEE,@VedantuJEE,JEE,Vedantu
-Vedantu NEET,@VedantuNEETMadeEjee,NEET,Vedantu
-Aakash JEE,@AakashJEE,JEE,Aakash
-Aakash NEET,@AakashNEET,NEET,Aakash
+Vedantu JEE,UC91RZv71f8p0VV2gaFI07pg,JEE,Vedantu
+Vedantu NEET,@VedantuNEET,NEET,Vedantu
+Vedantu NEET,@VedantuBiotonic,NEET,Vedantu
+Aakash JEE,@Aakash_JEE,JEE,Aakash
+Aakash NEET,@Aakash_NEET,NEET,Aakash
 ALLEN JEE,@ALLENJEE,JEE,ALLEN
 ALLEN NEET,@ALLENNEET,NEET,ALLEN
-Motion JEE,@MotionJEE,JEE,Motion
-Infinity Learn JEE,@InfinityLearn_JEE,JEE,Infinity Learn
-Infinity Learn NEET,@InfinityLearn_NEET,NEET,Infinity Learn
+Motion JEE,@MotionKotaJEE,JEE,Motion
+Motion JEE,@MotionNVNEET,JEE,Motion
+Infinity Learn JEE,@infinitylearnjee,JEE,Infinity Learn
+Infinity Learn NEET,@InfinityLearnNEET,NEET,Infinity Learn
+Infinity Learn NEET,@InfinityLearn-NEET,NEET,Infinity Learn
 eSaral,@eSaral,Both,eSaral
 MathonGo,@MathonGo,JEE,MathonGo
 Mohit Tyagi,@mohittyagi,JEE,Independent
 Physics Galaxy,@PhysicsGalaxyworld,JEE,Independent
 NEETprep,@NEETprep,NEET,NEETprep
-Let's Crack NEET UG,@LetsCrackNEETUG,NEET,Independent
-PW Foundation,@PWFoundation,Foundation,PW
-Vedantu 9 and 10,@Vedantu9and10,Foundation,Vedantu
+PW Foundation,@PW-Foundation,Foundation,PW
+Vedantu 9 and 10,@Vedantu_Foundation,Foundation,Vedantu
 Deeksha Vedantu Foundation,UCGlkeR3aDOeywhjnQpspjZg,Foundation,Vedantu
 Unacademy Class 9 and 10,UC4SUQzurYVmGwgmfdn0yEVg,Foundation,Unacademy
 Infinity Foundation,@infinityfoundationlive,Foundation,Infinity Learn
-Next Toppers,@NextToppers,Foundation,Next Toppers
+Next Toppers,@NextToppersOfficial,Foundation,Next Toppers
+Next Toppers,@Next_Toppers,Foundation,Next Toppers
 Vedantu Olympiad School,@VedantuOlympiadSchool,Olympiad,Vedantu
 PW Olympiad Wallah,@PW-OlympiadWallah,Olympiad,PW
 Unacademy Olympiad Corner,@UAOlympiadCorner,Olympiad,Unacademy
