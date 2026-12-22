@@ -73,7 +73,7 @@ def main():
         channels = list(csv.DictReader(f))
     daily, videos, missing = [], [], []
     for c in channels:
-        found = get("channels", part="snippet,statistics,contentDetails", forHandle=c["handle"]).get("items")
+        found = get("channels", part="snippet,statistics,contentDetails", **({"id": c["handle"]} if c["handle"].startswith("UC") else {"forHandle": c["handle"]})).get("items")
         if not found:
             missing.append(c["handle"])
             continue

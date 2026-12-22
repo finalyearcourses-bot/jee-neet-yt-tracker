@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JEE and NEET YouTube tracker</title>
+<title>Exam prep YouTube tracker</title>
 <style>
 :root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--mut:#666;--line:#e3e3df;--s1:#257de0;--s2:#f47230;--s3:#00b894}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101010;--card:#191919;--ink:#efefef;--mut:#9c9c9c;--line:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
@@ -27,10 +27,10 @@ a{color:inherit}
 </head>
 <body>
 <main>
-<h1>JEE and NEET YouTube tracker</h1>
+<h1>Exam prep YouTube tracker</h1>
 <p id="stamp">Loading…</p>
 <div class="row">
-<a href="index.html">← JEE / NEET</a>
+<a href="index.html">← All categories</a>
 <label>Window <select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
 </div>
 <div id="app"></div>
@@ -41,8 +41,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nf = new Intl.NumberFormat('en-IN', {notation: 'compact', maximumFractionDigits: 1});
 const fmt = v => v == null || Number.isNaN(v) ? '–' : nf.format(v);
 const DAY = 864e5, TYPES = ['Long', 'Short', 'Live'];
-// The same file is published as jee.html and neet.html.
-const exam = /neet/i.test(location.pathname) ? 'NEET' : 'JEE';
+// The same file is published once per category; the file name picks it.
+const page = location.pathname.split('/').pop().replace('.html', '').toLowerCase();
+const exam = ['JEE', 'NEET', 'Foundation', 'Olympiad'].find(c => c.toLowerCase() === page) || 'JEE';
 const other = exam === 'JEE' ? /\bNEET\b/i : /\bJEE\b/i, own = new RegExp(`\\b${exam}\\b`, 'i');
 document.title = `${exam} YouTube tracker`;
 document.querySelector('h1').textContent = document.title;
@@ -83,7 +84,7 @@ function render() {
   const days = +$('#days').value;
   const dates = [...new Set(daily.map(r => r.date))].sort();
   const last = dates.at(-1), lastT = Date.parse(last);
-  const inExam = r => r.exam === exam || r.exam === 'Both';
+  const inExam = r => r.exam === exam || (r.exam === 'Both' && (exam === 'JEE' || exam === 'NEET'));
   // Baseline: oldest snapshot inside the window.
   const base = dates.find(d => lastT - Date.parse(d) <= days * DAY);
   const span = (lastT - Date.parse(base)) / DAY;

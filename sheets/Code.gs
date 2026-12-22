@@ -10,6 +10,8 @@ function refresh() {
   load_('videos.csv', 'Videos');
   buildSummary_(history, 'JEE');
   buildSummary_(history, 'NEET');
+  buildSummary_(history, 'Foundation');
+  buildSummary_(history, 'Olympiad');
 }
 
 function setup() {
@@ -36,7 +38,7 @@ function buildSummary_(rows, exam) {
   const head = rows[0];
   const data = rows.slice(1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i]])));
   const latest = data.map(r => r.date).sort().pop();
-  const table = data.filter(r => r.date === latest && (r.exam === exam || r.exam === 'Both'))
+  const table = data.filter(r => r.date === latest && (r.exam === exam || (r.exam === 'Both' && (exam === 'JEE' || exam === 'NEET'))))
     .map(r => [r.name + (r.exam === 'Both' ? ' *' : ''), r.exam, r.brand, r.subscribers === '' ? '' : Number(r.subscribers), Number(r.views), Number(r.videos)])
     .sort((a, b) => b[4] - a[4]);
   const book = SpreadsheetApp.getActive();
