@@ -8,7 +8,8 @@ const BASE = 'https://raw.githubusercontent.com/OWNER/REPO/main/data/';
 function refresh() {
   const history = load_('channel_daily.csv', 'History');
   load_('videos.csv', 'Videos');
-  buildSummary_(history);
+  buildSummary_(history, 'JEE');
+  buildSummary_(history, 'NEET');
 }
 
 function setup() {
@@ -31,15 +32,15 @@ function load_(file, tab) {
   return rows;
 }
 
-function buildSummary_(rows) {
+function buildSummary_(rows, exam) {
   const head = rows[0];
   const data = rows.slice(1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i]])));
   const latest = data.map(r => r.date).sort().pop();
-  const table = data.filter(r => r.date === latest)
-    .map(r => [r.name, r.exam, r.brand, r.subscribers === '' ? '' : Number(r.subscribers), Number(r.views), Number(r.videos)])
+  const table = data.filter(r => r.date === latest && (r.exam === exam || r.exam === 'Both'))
+    .map(r => [r.name + (r.exam === 'Both' ? ' *' : ''), r.exam, r.brand, r.subscribers === '' ? '' : Number(r.subscribers), Number(r.views), Number(r.videos)])
     .sort((a, b) => b[4] - a[4]);
   const book = SpreadsheetApp.getActive();
-  const sheet = book.getSheetByName('Summary') || book.insertSheet('Summary', 0);
+  const sheet = book.getSheetByName(exam) || book.insertSheet(exam, 0);
   sheet.getCharts().forEach(c => sheet.removeChart(c));
   sheet.clearContents();
   const out = [['Channel', 'Exam', 'Brand', 'Subscribers', 'Total views', 'Videos']].concat(table);
@@ -50,7 +51,7 @@ function buildSummary_(rows) {
     .addRange(sheet.getRange(1, 1, out.length, 1))
     .addRange(sheet.getRange(1, 5, out.length, 1))
     .setNumHeaders(1)
-    .setTitle('Total views by channel, ' + latest)
+    .setTitle(exam + ': total views by channel, ' + latest)
     .setPosition(2, 8, 0, 0)
     .setOption('height', 560)
     .setOption('legend', { position: 'none' })
