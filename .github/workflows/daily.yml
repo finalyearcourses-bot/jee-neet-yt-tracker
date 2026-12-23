@@ -1,7 +1,13 @@
 name: Daily snapshot and publish
 on:
   schedule:
-    - cron: "43 0 * * *"  # 06:13 IST
+    # GitHub often delays or drops scheduled runs, so there are several chances each
+    # morning (06:13, 07:47, 09:17, 11:47, 15:17 IST). Only the first to arrive collects.
+    - cron: "43 0 * * *"
+    - cron: "17 2 * * *"
+    - cron: "47 3 * * *"
+    - cron: "17 6 * * *"
+    - cron: "47 9 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -23,7 +29,13 @@ jobs:
         if: github.event_name != 'push'
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: python3 collect.py
+        run: |
+          today=$(TZ=Asia/Kolkata date +%F)
+          if [ "${{ github.event_name }}" = schedule ] && grep -q "^$today," data/channel_daily.csv; then
+            echo "Already collected $today"
+          else
+            python3 collect.py
+          fi
       - name: Save history
         if: github.event_name != 'push'
         run: |

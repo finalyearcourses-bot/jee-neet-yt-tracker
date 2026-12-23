@@ -1,69 +1,49 @@
 /**
- * Mirrors the collector's CSVs into this Google Sheet once a day.
- * Extensions > Apps Script, paste this, set BASE, then run setup() once.
- * The repository must be public.
+ * Mirrors the collector's CSVs into this Google Sheet and lays them out.
+ * Extensions > Apps Script, paste this, then run setup() once.
+ * After that it refreshes itself every four hours.
  */
 const BASE = 'https://raw.githubusercontent.com/finalyearcourses-bot/jee-neet-yt-tracker/main/data/';
+
+const CATEGORIES = ['JEE', 'NEET', 'Foundation', 'Olympiad', 'Boards', 'CUET'];
+const COLORS = { JEE: '#3b4fd8', NEET: '#0b7a62', Foundation: '#b4531a', Olympiad: '#7b2fb5', Boards: '#1563a8', CUET: '#a8275a' };
+const HOME = '#1f2440';
+const STRIPE = '#f4f6fb';
+// Indian digit grouping: 12,34,56,789
+const NUMBER = '[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0';
+const PERCENT = '[color10]▲ 0%;[red]▼ 0%;0%';
 
 function refresh() {
   const history = load_('channel_daily.csv', 'History');
   load_('videos.csv', 'Videos');
   const monthly = load_('monthly.csv', 'Monthly data');
-  buildSummary_(history, 'JEE');
-  buildSummary_(history, 'NEET');
-  buildSummary_(history, 'Foundation');
-  buildSummary_(history, 'Olympiad');
-  buildSummary_(history, 'Boards');
-  buildSummary_(history, 'CUET');
-  ['JEE', 'NEET', 'Foundation', 'Olympiad', 'Boards', 'CUET'].forEach(e => buildMonths_(history, monthly, e));
+  const data = objects_(history).sort((a, b) => a.date.localeCompare(b.date));
+  buildHome_(data);
+  CATEGORIES.forEach(c => buildSummary_(data, c));
+  CATEGORIES.forEach(c => buildMonths_(data, objects_(monthly), c));
+  arrange_();
 }
 
 function setup() {
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'refresh')
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('refresh').timeBased().everyDays(1).atHour(8).inTimezone('Asia/Kolkata').create();
+  ScriptApp.newTrigger('refresh').timeBased().everyHours(4).create();
   refresh();
 }
 
 function load_(file, tab) {
-  const rows = Utilities.parseCsv(UrlFetchApp.fetch(BASE + file).getContentText('UTF-8'));
+  // The query string keeps a cached, older copy from being served.
+  const rows = Utilities.parseCsv(UrlFetchApp.fetch(BASE + file + '?t=' + Date.now()).getContentText('UTF-8'));
   // Titles come from strangers: stop any that start like a formula from running as one.
   const safe = rows.map(r => r.map(v => /^[=+\-@]/.test(v) ? "'" + v : v));
-  const book = SpreadsheetApp.getActive();
-  const sheet = book.getSheetByName(tab) || book.insertSheet(tab);
+  const sheet = tab_(tab);
   sheet.clearContents();
-  // A new tab has 1000 rows; the video list is longer than that.
-  if (sheet.getMaxRows() < safe.length) sheet.insertRowsAfter(sheet.getMaxRows(), safe.length - sheet.getMaxRows());
+  grow_(sheet, safe.length, safe[0].length);
   sheet.getRange(1, 1, safe.length, safe[0].length).setValues(safe);
+  sheet.getRange(1, 1, 1, safe[0].length).setBackground(HOME).setFontColor('#ffffff').setFontWeight('bold');
   sheet.setFrozenRows(1);
   return rows;
-}
-
-function buildSummary_(rows, exam) {
-  const head = rows[0];
-  const data = rows.slice(1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i]])));
-  const latest = data.map(r => r.date).sort().pop();
-  const table = data.filter(r => r.date === latest && (r.exam === exam || (r.exam === 'Both' && (exam === 'JEE' || exam === 'NEET'))))
-    .map(r => [r.name + (r.exam === 'Both' ? ' *' : ''), r.exam, r.brand, r.subscribers === '' ? '' : Number(r.subscribers), Number(r.views), Number(r.videos)])
-    .sort((a, b) => b[4] - a[4]);
-  const book = SpreadsheetApp.getActive();
-  const sheet = book.getSheetByName(exam) || book.insertSheet(exam, 0);
-  sheet.getCharts().forEach(c => sheet.removeChart(c));
-  sheet.clearContents();
-  const out = [['Channel', 'Exam', 'Brand', 'Subscribers', 'Total views', 'Videos']].concat(table);
-  sheet.getRange(1, 1, out.length, 6).setValues(out);
-  sheet.getRange(2, 4, table.length, 3).setNumberFormat('#,##0');
-  sheet.setFrozenRows(1);
-  sheet.insertChart(sheet.newChart().asBarChart()
-    .addRange(sheet.getRange(1, 1, out.length, 1))
-    .addRange(sheet.getRange(1, 5, out.length, 1))
-    .setNumHeaders(1)
-    .setTitle(exam + ': total views by channel, ' + latest)
-    .setPosition(2, 8, 0, 0)
-    .setOption('height', 560)
-    .setOption('legend', { position: 'none' })
-    .build());
 }
 
 function objects_(rows) {
@@ -71,16 +51,118 @@ function objects_(rows) {
   return rows.slice(1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i]])));
 }
 
-// Month-on-month tables, one tab per category.
-function buildMonths_(historyRows, monthlyRows, exam) {
-  const history = objects_(historyRows).sort((a, b) => a.date.localeCompare(b.date));
-  const latest = history[history.length - 1].date;
-  const current = latest.slice(0, 7);
-  const channels = history.filter(r => r.date === latest
-    && (r.exam === exam || (r.exam === 'Both' && (exam === 'JEE' || exam === 'NEET'))));
+function tab_(name) {
+  const book = SpreadsheetApp.getActive();
+  return book.getSheetByName(name) || book.insertSheet(name);
+}
 
+function grow_(sheet, rows, cols) {
+  if (sheet.getMaxRows() < rows) sheet.insertRowsAfter(sheet.getMaxRows(), rows - sheet.getMaxRows());
+  if (sheet.getMaxColumns() < cols) sheet.insertColumnsAfter(sheet.getMaxColumns(), cols - sheet.getMaxColumns());
+}
+
+function members_(rows, category) {
+  return rows.filter(r => r.exam === category || (r.exam === 'Both' && (category === 'JEE' || category === 'NEET')));
+}
+
+// Latest row per channel, with the change since the snapshot before it.
+function latest_(data) {
+  const last = data[data.length - 1].date;
+  const earlier = {};
+  data.forEach(r => { if (r.date < last) earlier[r.handle] = r; });
+  const diff = (a, b) => b && a !== '' && b !== '' ? Number(a) - Number(b) : '';
+  const rows = data.filter(r => r.date === last).map(r => Object.assign({}, r, {
+    subs: r.subscribers === '' ? '' : Number(r.subscribers),
+    newSubs: diff(r.subscribers, (earlier[r.handle] || {}).subscribers),
+    newViews: diff(r.views, (earlier[r.handle] || {}).views)
+  }));
+  return { date: last, rows: rows };
+}
+
+function banner_(sheet, title, subtitle, color, width) {
+  sheet.getRange(1, 1, 2, width).setBackground(color).setFontColor('#ffffff').setVerticalAlignment('middle');
+  sheet.getRange(1, 1).setValue(title).setFontSize(20).setFontWeight('bold');
+  sheet.getRange(2, 1).setValue(subtitle).setFontSize(10);
+  sheet.setRowHeight(1, 44);
+  sheet.setRowHeight(2, 24);
+}
+
+// A coloured header row followed by striped body rows.
+function table_(sheet, row, head, body, color) {
+  grow_(sheet, row + body.length, head.length);
+  sheet.getRange(row, 1, 1, head.length).setNumberFormat('@').setValues([head])
+    .setBackground(color).setFontColor('#ffffff').setFontWeight('bold').setVerticalAlignment('middle').setWrap(true);
+  sheet.setRowHeight(row, 32);
+  if (!body.length) return;
+  const range = sheet.getRange(row + 1, 1, body.length, head.length);
+  range.setValues(body).setVerticalAlignment('middle')
+    .setBackgrounds(body.map((_, i) => head.map(() => i % 2 ? STRIPE : '#ffffff')))
+    .setBorder(false, false, true, false, false, true, '#e3e6ef', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.setRowHeights(row + 1, body.length, 26);
+}
+
+function fresh_(name, color) {
+  const sheet = tab_(name);
+  sheet.getCharts().forEach(c => sheet.removeChart(c));
+  sheet.clear();
+  sheet.setHiddenGridlines(true);
+  sheet.setTabColor(color);
+  return sheet;
+}
+
+function buildHome_(data) {
+  const now = latest_(data);
+  const sheet = fresh_('Home', HOME);
+  banner_(sheet, 'Exam Prep YouTube Tracker', 'Last data: ' + now.date + '  ·  refreshes by itself every 4 hours', HOME, 6);
+  const sum = (rows, key) => rows.reduce((t, r) => t + Number(r[key] || 0), 0);
+  const body = CATEGORIES.map(c => {
+    const rows = members_(now.rows, c);
+    return [c, rows.length, sum(rows, 'subs'), sum(rows, 'views'), sum(rows, 'newViews'), sum(rows, 'newSubs')];
+  });
+  table_(sheet, 4, ['Category', 'Channels', 'Subscribers', 'Total views', 'New views', 'New subscribers'], body, HOME);
+  CATEGORIES.forEach((c, i) => sheet.getRange(5 + i, 1).setFontColor(COLORS[c]).setFontWeight('bold').setFontSize(12));
+  sheet.getRange(5, 2, body.length, 5).setNumberFormat(NUMBER);
+  sheet.getRange(12, 1).setValue('New views and subscribers are since the previous day’s snapshot. Channels covering both exams count under JEE and NEET.')
+    .setFontColor('#6b7085').setFontSize(9);
+  sheet.setColumnWidth(1, 160);
+  for (let col = 2; col <= 6; col++) sheet.setColumnWidth(col, 140);
+}
+
+function buildSummary_(data, category) {
+  const now = latest_(data);
+  const color = COLORS[category];
+  const sheet = fresh_(category, color);
+  const body = members_(now.rows, category)
+    .sort((a, b) => Number(b.views) - Number(a.views))
+    .map((r, i) => [i + 1, r.name + (r.exam === 'Both' ? ' *' : ''), r.subs, r.newSubs, Number(r.views), r.newViews, Number(r.videos)]);
+  banner_(sheet, category + ' channels', body.length + ' channels  ·  ranked by total views  ·  data of ' + now.date, color, 7);
+  table_(sheet, 4, ['#', 'Channel', 'Subscribers', 'New subscribers', 'Total views', 'New views', 'Videos'], body, color);
+  if (body.length) sheet.getRange(5, 3, body.length, 5).setNumberFormat(NUMBER);
+  sheet.getRange(4, 3, body.length + 1, 5).setHorizontalAlignment('right');
+  sheet.setFrozenRows(4);
+  [44, 280, 120, 120, 140, 120, 80].forEach((w, i) => sheet.setColumnWidth(i + 1, w));
+  const top = Math.min(body.length, 15);
+  if (!top) return;
+  sheet.insertChart(sheet.newChart().asBarChart()
+    .addRange(sheet.getRange(4, 2, top + 1, 1))
+    .addRange(sheet.getRange(4, 5, top + 1, 1))
+    .setNumHeaders(1)
+    .setPosition(4, 9, 0, 0)
+    .setOption('title', 'Top ' + top + ' by total views')
+    .setOption('colors', [color])
+    .setOption('width', 620)
+    .setOption('height', 480)
+    .setOption('legend', { position: 'none' })
+    .build());
+}
+
+// Month-on-month tables, one tab per category.
+function buildMonths_(data, monthly, category) {
+  const latest = data[data.length - 1].date;
+  const current = latest.slice(0, 7);
+  const channels = members_(data.filter(r => r.date === latest), category);
   const uploads = {};
-  objects_(monthlyRows).forEach(r => uploads[r.handle + '|' + r.month] = r);
+  monthly.forEach(r => uploads[r.handle + '|' + r.month] = r);
   // The last 12 calendar months, oldest first.
   const [year, month] = current.split('-').map(Number);
   const months = [];
@@ -88,30 +170,29 @@ function buildMonths_(historyRows, monthlyRows, exam) {
     const total = year * 12 + month - 1 - i;
     months.push(Math.floor(total / 12) + '-' + String(total % 12 + 1).padStart(2, '0'));
   }
-
   // Gain in a month = last snapshot of that month minus the snapshot before the month began
   // (or the first one inside it, for the month tracking started).
   const gain = (handle, m, field) => {
-    const rows = history.filter(r => r.handle === handle && r[field] !== '');
+    const rows = data.filter(r => r.handle === handle && r[field] !== '');
     const inside = rows.filter(r => r.date.slice(0, 7) === m);
     if (!inside.length) return '';
     const before = rows.filter(r => r.date.slice(0, 7) < m).pop() || inside[0];
     const end = inside[inside.length - 1];
     return end === before ? '' : Number(end[field]) - Number(before[field]);
   };
-  const tracked = months.filter(m => history.some(r => r.date.slice(0, 7) === m));
+  const tracked = months.filter(m => data.some(r => r.date.slice(0, 7) === m));
 
-  const book = SpreadsheetApp.getActive();
-  const name = exam + ' MoM';
-  const sheet = book.getSheetByName(name) || book.insertSheet(name);
-  sheet.clear();
+  const color = COLORS[category];
+  const sheet = fresh_(category + ' MoM', color);
+  grow_(sheet, 2, 14);
+  banner_(sheet, category + ': month on month', 'Data of ' + latest + '  ·  the change column compares the last two full months', color, 14);
 
   const label = m => Utilities.formatDate(new Date(m + '-15T00:00:00Z'), 'UTC', 'MMM yyyy') + (m === current ? ' (so far)' : '');
-  let row = 1;
-  const table = (title, cols, value) => {
+  let row = 4;
+  const block = (title, cols, value) => {
     const full = cols.filter(m => m !== current);
     const compare = full.length >= 2;
-    const head = ['Channel'].concat(cols.map(label), compare ? ['Change, last 2 full months'] : []);
+    const head = ['Channel'].concat(cols.map(label), compare ? ['Change'] : []);
     const body = channels.map(c => {
       const values = cols.map(m => value(c.handle, m));
       const line = [c.name + (c.exam === 'Both' ? ' *' : '')].concat(values);
@@ -122,23 +203,36 @@ function buildMonths_(historyRows, monthlyRows, exam) {
       }
       return line;
     });
-    if (sheet.getMaxColumns() < head.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), head.length - sheet.getMaxColumns());
-    sheet.getRange(row, 1).setValue(title).setFontWeight('bold').setFontSize(12);
-    // Plain text, so that "Nov 2026" is not turned into a date.
-    sheet.getRange(row + 1, 1, 1, head.length).setNumberFormat('@').setValues([head]).setFontWeight('bold');
+    grow_(sheet, row, head.length);
+    sheet.getRange(row, 1).setValue(title).setFontWeight('bold').setFontSize(13).setFontColor(color);
+    table_(sheet, row + 1, head, body, color);
     if (body.length) {
-      sheet.getRange(row + 2, 1, body.length, head.length).setValues(body);
-      sheet.getRange(row + 2, 2, body.length, cols.length).setNumberFormat('#,##0');
-      if (compare) sheet.getRange(row + 2, head.length, body.length, 1).setNumberFormat('[color10]+0%;[red]-0%;0%');
+      sheet.getRange(row + 2, 2, body.length, cols.length).setNumberFormat(NUMBER);
+      if (compare) sheet.getRange(row + 2, head.length, body.length, 1).setNumberFormat(PERCENT).setFontWeight('bold');
     }
     row += body.length + 4;
   };
 
-  table('Videos uploaded per month', months, (h, m) => Number((uploads[h + '|' + m] || {}).uploads || 0));
-  table('Views so far on the videos uploaded in each month (older months have had longer to collect views)',
+  block('Videos uploaded per month', months, (h, m) => Number((uploads[h + '|' + m] || {}).uploads || 0));
+  block('Views so far on each month’s uploads (older months have had longer to collect views)',
     months, (h, m) => Number((uploads[h + '|' + m] || {}).views || 0));
-  table('Channel views gained per month (tracking began ' + history[0].date + ')', tracked, (h, m) => gain(h, m, 'views'));
-  table('New subscribers per month (YouTube rounds these counts)', tracked, (h, m) => gain(h, m, 'subscribers'));
-  sheet.setFrozenColumns(1);
-  sheet.setColumnWidth(1, 240);
+  block('Channel views gained per month (tracking began ' + data[0].date + ')', tracked, (h, m) => gain(h, m, 'views'));
+  block('New subscribers per month (YouTube rounds these counts)', tracked, (h, m) => gain(h, m, 'subscribers'));
+  sheet.setFrozenRows(2);
+  sheet.setColumnWidth(1, 260);
+  for (let col = 2; col <= 14; col++) sheet.setColumnWidth(col, 105);
+}
+
+// Home first, then the categories; raw data tabs are tucked away.
+function arrange_() {
+  const book = SpreadsheetApp.getActive();
+  const order = ['Home'].concat(CATEGORIES, CATEGORIES.map(c => c + ' MoM'));
+  order.forEach((name, i) => {
+    book.setActiveSheet(book.getSheetByName(name));
+    book.moveActiveSheet(i + 1);
+  });
+  book.setActiveSheet(book.getSheetByName('Home'));
+  ['History', 'Videos', 'Monthly data'].forEach(name => book.getSheetByName(name).hideSheet());
+  const empty = book.getSheetByName('Sheet1');
+  if (empty && empty.getLastRow() === 0) book.deleteSheet(empty);
 }

@@ -7,7 +7,7 @@ Daily public stats for JEE, NEET, Foundation, Olympiad, Boards and CUET YouTube 
 2. In the GitHub repo: Settings > Secrets and variables > Actions > new secret `YOUTUBE_API_KEY`.
 3. Settings > Pages > Source: **GitHub Actions**.
 4. Actions > "Daily snapshot and publish" > Run workflow.
-5. Google Sheet: Extensions > Apps Script, paste `sheets/Code.gs`, set `BASE`, run `setup`.
+5. Google Sheet: Extensions > Apps Script, paste `sheets/Code.gs`, run `setup` once.
 
 Add channels in `channels.csv`. The run log lists each handle with the channel title it
 matched: check these, and fix any handle reported as not found.
