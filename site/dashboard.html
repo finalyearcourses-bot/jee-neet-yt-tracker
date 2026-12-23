@@ -4,35 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Exam prep YouTube tracker</title>
-<style>
-:root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--mut:#666;--line:#e3e3df;--s1:#257de0;--s2:#f47230;--s3:#00b894}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101010;--card:#191919;--ink:#efefef;--mut:#9c9c9c;--line:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:20px}
-h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}
-p,.mut{color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px;overflow-x:auto}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.tile{flex:1;min-width:150px;margin-top:16px}.tile b{display:block;font-size:24px}
-select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px}
-.bar{display:grid;grid-template-columns:160px 1fr 80px;gap:8px;align-items:center;margin:4px 0}
-.bar .track{display:flex;gap:2px;height:14px}.bar i{display:block;border-radius:0 4px 4px 0}
-.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 12px}
-table{border-collapse:collapse;width:100%}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
-th:first-child,td:first-child{text-align:left}th{cursor:pointer;color:var(--mut);font-weight:600}
-svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}
-a{color:inherit}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-<h1>Exam prep YouTube tracker</h1>
-<p id="stamp">Loading…</p>
-<div class="row">
-<a href="index.html">← All categories</a>
-<label>Window <select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
-</div>
+<header class="hero"><div class="wrap"><nav id="nav"></nav><h1>Exam prep YouTube tracker</h1><p id="stamp">Loading…</p></div></header>
+<main class="wrap">
 <div id="app"></div>
 </main>
 <script>
@@ -47,6 +23,11 @@ const exam = ['JEE', 'NEET', 'Foundation', 'Olympiad', 'Boards', 'CUET'].find(c 
 const other = exam === 'JEE' ? /\bNEET\b/i : /\bJEE\b/i, own = new RegExp(`\\b${exam}\\b`, 'i');
 document.title = `${exam} YouTube tracker`;
 document.querySelector('h1').textContent = document.title;
+document.body.className = exam;
+$('#nav').innerHTML = '<a href="index.html">Home</a>' + ['JEE', 'NEET', 'Foundation', 'Olympiad', 'Boards', 'CUET']
+  .map(c => `<a href="${c.toLowerCase()}.html"${c === exam ? ' aria-current="page"' : ''}>${c}</a>`).join('');
+let days = 30;
+let monthly = [], metric = 'uploads';
 let daily = [], videos = [], sort = {key: 'views', dir: -1};
 
 function parseCSV(text) {
@@ -65,9 +46,9 @@ function parseCSV(text) {
 
 function bars(items, colors) {
   const max = Math.max(1, ...items.map(i => i.parts.reduce((a, b) => a + b, 0)));
-  return items.map(i => `<div class="bar" title="${esc(i.tip)}"><span>${esc(i.name)}</span><span class="track">${
+  return items.map((i, n) => `<div class="bar" title="${esc(i.tip)}"><em>${n + 1}</em><span class="name">${esc(i.name)}</span><span class="track">${
     i.parts.map((v, k) => v > 0 ? `<i style="width:${v / max * 100}%;background:${colors[k]}"></i>` : '').join('')
-  }</span><span>${esc(i.label)}</span></div>`).join('');
+  }</span><span class="val">${esc(i.label)}</span></div>`).join('');
 }
 
 function columns(values, labels, unit) {
@@ -80,8 +61,43 @@ function columns(values, labels, unit) {
     }).join('')}</svg>`;
 }
 
+// Month-on-month table. Uploads and views come from video publish dates;
+// the two "gained" measures come from the daily snapshots.
+const METRICS = {uploads: 'Videos uploaded', views: "Views on that month's uploads", gain: 'Channel views gained', subs: 'New subscribers'};
+function monthTable(chans, last) {
+  const current = last.slice(0, 7), [y, m] = current.split('-').map(Number);
+  let months = Array.from({length: 6}, (_, i) => new Date(Date.UTC(y, m - 6 + i, 1)).toISOString().slice(0, 7));
+  const snapshots = metric === 'gain' || metric === 'subs';
+  if (snapshots) months = months.filter(mo => daily.some(r => r.date.startsWith(mo)));
+  const byKey = Object.fromEntries(monthly.map(r => [r.handle + '|' + r.month, r]));
+  const value = (handle, mo) => {
+    if (!snapshots) return Number(byKey[handle + '|' + mo]?.[metric] || 0);
+    const field = metric === 'gain' ? 'views' : 'subscribers';
+    const rows = daily.filter(r => r.handle === handle && r[field] !== '').sort((a, b) => a.date.localeCompare(b.date));
+    const inside = rows.filter(r => r.date.startsWith(mo));
+    const before = rows.filter(r => r.date.slice(0, 7) < mo).pop() || inside[0];
+    const end = inside.at(-1);
+    return !end || end === before ? null : end[field] - before[field];
+  };
+  const full = months.filter(mo => mo !== current);
+  const compare = full.length >= 2;
+  const name = mo => new Date(mo + '-15').toLocaleString('en-IN', {month: 'short', year: '2-digit'}) + (mo === current ? '*' : '');
+  const body = chans.map(c => {
+    const v = Object.fromEntries(months.map(mo => [mo, value(c.handle, mo)]));
+    const a = v[full.at(-2)], b = v[full.at(-1)];
+    return {name: c.name, v, change: compare && a > 0 && b != null ? (b - a) / a : null};
+  }).sort((x, z) => (z.v[months.at(-1)] ?? -Infinity) - (x.v[months.at(-1)] ?? -Infinity));
+  const note = snapshots ? 'Counted from the first daily snapshot, so earlier months are not available.'
+    : metric === 'views' ? 'Lifetime views so far: older uploads have had longer to collect them.' : '';
+  return `<div class="card"><div class="head"><h2>Month on month</h2><select id="metric">${
+    Object.entries(METRICS).map(([k, l]) => `<option value="${k}"${k === metric ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+  <table class="mom"><tr><th>Channel</th>${months.map(mo => `<th>${name(mo)}</th>`).join('')}${compare ? '<th>Last 2 full months</th>' : ''}</tr>${
+    body.map(r => `<tr><td>${esc(r.name)}</td>${months.map(mo => `<td>${fmt(r.v[mo])}</td>`).join('')}${
+      compare ? `<td class="${r.change > 0 ? 'up' : r.change < 0 ? 'down' : ''}">${r.change == null ? '–' : (r.change > 0 ? '▲ ' : r.change < 0 ? '▼ ' : '') + Math.abs(Math.round(r.change * 100)) + '%'}</td>` : ''}</tr>`).join('')}</table>
+  <p>* Month still running. ${note}</p></div>`;
+}
+
 function render() {
-  const days = +$('#days').value;
   const dates = [...new Set(daily.map(r => r.date))].sort();
   const last = dates.at(-1), lastT = Date.parse(last);
   const inExam = r => r.exam === exam || (r.exam === 'Both' && (exam === 'JEE' || exam === 'NEET'));
@@ -107,7 +123,7 @@ function render() {
   });
   const vids = chans.flatMap(c => c.vids.map(v => ({...v, channel: c.name})));
   const sum = k => chans.reduce((a, c) => a + (c[k] || 0), 0);
-  const tile = (label, value) => `<div class="card tile"><span class="mut">${label}</span><b>${value}</b></div>`;
+  const tile = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
   const rank = (key) => [...chans].filter(c => c[key] != null).sort((a, b) => b[key] - a[key]);
   const growthKey = span ? 'dv' : 'views';
 
@@ -124,19 +140,23 @@ function render() {
   const cols = [['name', 'Channel'], ['subs', 'Subscribers'], ['ds', 'New subs'], ['views', 'Total views'], ['dv', 'New views'], ['uploads', 'Uploads'], ['perWeek', 'Per week']];
   const sorted = [...chans].sort((a, b) => sort.key === 'name' ? sort.dir * a.name.localeCompare(b.name) : sort.dir * ((a[sort.key] ?? -Infinity) - (b[sort.key] ?? -Infinity)));
 
-  $('#stamp').textContent = `Snapshot ${last} · ${chans.length} channels · ${span ? `growth over ${span} days` : 'growth appears after the second daily snapshot'}`;
+  $('#stamp').textContent = `Snapshot ${last} · ${chans.length} channels · ${span ? `growth over ${span} day${span === 1 ? '' : 's'}` : 'growth appears after the second daily snapshot'}`;
   $('#app').innerHTML = `
-  <div class="row">${tile('Total subscribers (not unique people)', fmt(sum('subs')))}${tile('Total views', fmt(sum('views')))}${tile('New views in window', span ? fmt(sum('dv')) : '–')}${tile('Uploads in window', fmt(sum('uploads')))}</div>
+  <div class="tiles">${tile('Total subscribers (not unique people)', fmt(sum('subs')))}${tile('Total views', fmt(sum('views')))}${tile('New views in window', span ? fmt(sum('dv')) : '–')}${tile('Uploads in window', fmt(sum('uploads')))}</div>
+  <div class="tools"><label for="days">Window</label><select id="days">${[7, 30, 90].map(d => `<option value="${d}"${d === days ? ' selected' : ''}>${d} days</option>`).join('')}</select></div>
   <div class="card"><h2>${span ? 'New views in window' : 'Total views'}</h2>${bars(rank(growthKey).map(c => ({name: c.name, parts: [c[growthKey]], label: fmt(c[growthKey]), tip: `${c.name}: ${c[growthKey].toLocaleString('en-IN')} views`})), ['var(--s1)'])}</div>
   <div class="card"><h2>Views gained per day, all shown channels</h2>${gains.length ? columns(gains, trendDates.slice(1).map(d => d.slice(5)), 'views') : '<p>Needs two daily snapshots.</p>'}</div>
-  <div class="card"><h2>Upload mix in window</h2><div class="key mut">${['Long', 'Short (3 min or less)', 'Live and premieres'].map((t, i) => `<i style="background:var(--s${i + 1})"></i>${t}`).join('')}</div>${
+  ${monthTable(chans, last)}
+  <div class="card"><h2>Upload mix in window</h2><div class="key mut">${['Long', 'Short (3 min or less)', 'Live and premieres'].map((t, i) => `<span><i style="background:var(--s${i + 1})"></i>${t}</span>`).join('')}</div>${
     bars(rank('uploads').map(c => ({name: c.name, parts: c.mix, label: c.uploads, tip: TYPES.map((t, i) => `${t}: ${c.mix[i]}`).join(', ')})), ['var(--s1)', 'var(--s2)', 'var(--s3)'])}</div>
   <div class="card"><h2>When videos go up (hour of day, IST)</h2>${columns(hours, hours.map((_, h) => String(h)), 'uploads')}<p>For live streams this is the publish time the API reports, which can differ from when the stream started.</p></div>
-  <div class="card"><h2>Top videos published in window</h2><table><tr><th>Video</th><th>Channel</th><th>Type</th><th>Views</th></tr>${
-    vids.sort((a, b) => b.views - a.views).slice(0, 15).map(v => `<tr><td><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.video_id)}" target="_blank" rel="noopener">${esc(v.title)}</a></td><td>${esc(v.channel)}</td><td>${esc(v.type)}</td><td>${fmt(+v.views)}</td></tr>`).join('')}</table></div>
+  <div class="card"><h2>Top videos published in window</h2><div class="videos">${
+    vids.sort((a, b) => b.views - a.views).slice(0, 12).map(v => `<a class="video" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.video_id)}" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.video_id)}/mqdefault.jpg"><b>${esc(v.title)}</b><small>${esc(v.channel)} · ${fmt(+v.views)} views · ${esc(v.type)}</small></a>`).join('')}</div></div>
   <div class="card"><h2>All channels</h2><table><tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}</th>`).join('')}</tr>${
     sorted.map(c => `<tr><td>${esc(c.name)}</td>${['subs', 'ds', 'views', 'dv', 'uploads'].map(k => `<td>${fmt(c[k])}</td>`).join('')}<td>${c.perWeek.toFixed(1)}</td></tr>`).join('')}</table>
   <p>YouTube rounds public subscriber counts to three significant figures, so subscriber growth moves in steps.</p><p>* Covers both exams: subscribers and views are for the whole channel. Uploads and videos leave out titles that name only the other exam.</p></div>`;
+  $('#days').onchange = e => { days = +e.target.value; render(); };
+  $('#metric').onchange = e => { metric = e.target.value; render(); };
   document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
     const k = th.dataset.k;
     sort = {key: k, dir: sort.key === k ? -sort.dir : (k === 'name' ? 1 : -1)};
@@ -144,8 +164,8 @@ function render() {
   });
 }
 
-Promise.all(['data/channel_daily.csv', 'data/videos.csv'].map(u => fetch(u, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error(u); return r.text(); })))
-  .then(([d, v]) => { daily = parseCSV(d); videos = parseCSV(v); $('#days').onchange = render; render(); })
+Promise.all(['data/channel_daily.csv', 'data/videos.csv', 'data/monthly.csv'].map(u => fetch(u, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error(u); return r.text(); })))
+  .then(([d, v, m]) => { daily = parseCSV(d); videos = parseCSV(v); monthly = parseCSV(m); render(); })
   .catch(() => { $('#stamp').textContent = 'No data yet. Run the daily snapshot workflow once.'; });
 </script>
 </body>

@@ -1,30 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exam prep YouTube tracker</title><style>
-:root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--mut:#666;--line:#e3e3df;--s1:#257de0;--s2:#f47230;--s3:#00b894}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101010;--card:#191919;--ink:#efefef;--mut:#9c9c9c;--line:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:20px}
-h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}
-p,.mut{color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px;overflow-x:auto}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.tile{flex:1;min-width:150px;margin-top:16px}.tile b{display:block;font-size:24px}
-select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px}
-.bar{display:grid;grid-template-columns:160px 1fr 80px;gap:8px;align-items:center;margin:4px 0}
-.bar .track{display:flex;gap:2px;height:14px}.bar i{display:block;border-radius:0 4px 4px 0}
-.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 12px}
-table{border-collapse:collapse;width:100%}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
-th:first-child,td:first-child{text-align:left}th{cursor:pointer;color:var(--mut);font-weight:600}
-svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}
-a{color:inherit}
-</style></head>
-<body><main><h1>Exam prep YouTube tracker</h1>
-<div class="card"><h2><a href="jee.html">JEE dashboard →</a></h2></div>
-<div class="card"><h2><a href="neet.html">NEET dashboard →</a></h2></div>
-<div class="card"><h2><a href="foundation.html">Foundation dashboard →</a></h2></div>
-<div class="card"><h2><a href="olympiad.html">Olympiad dashboard →</a></h2></div>
-<div class="card"><h2><a href="boards.html">Boards dashboard →</a></h2></div>
-<div class="card"><h2><a href="cuet.html">CUET dashboard →</a></h2></div>
-</main></body></html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exam prep YouTube tracker</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="hero"><div class="wrap"><h1>Exam prep YouTube tracker</h1><p id="stamp">Daily public stats for India's exam-prep channels</p></div></header>
+<main class="wrap"><div class="cats">
+<a class="card" href="jee.html" data-cat="JEE"><h2>JEE →</h2><dl></dl></a>
+<a class="card" href="neet.html" data-cat="NEET"><h2>NEET →</h2><dl></dl></a>
+<a class="card" href="foundation.html" data-cat="Foundation"><h2>Foundation →</h2><dl></dl></a>
+<a class="card" href="olympiad.html" data-cat="Olympiad"><h2>Olympiad →</h2><dl></dl></a>
+<a class="card" href="boards.html" data-cat="Boards"><h2>Boards →</h2><dl></dl></a>
+<a class="card" href="cuet.html" data-cat="CUET"><h2>CUET →</h2><dl></dl></a>
+</div></main>
+<script>
+const nf = new Intl.NumberFormat('en-IN', {notation: 'compact', maximumFractionDigits: 1});
+const accent = {JEE: '#3b4fd8', NEET: '#0b7a62', Foundation: '#b4531a', Olympiad: '#7b2fb5', Boards: '#1563a8', CUET: '#a8275a'};
+document.querySelectorAll('[data-cat]').forEach(a => a.style.setProperty('--a', accent[a.dataset.cat]));
+fetch('data/channel_daily.csv', {cache: 'no-store'}).then(r => r.ok ? r.text() : Promise.reject()).then(text => {
+  // Only the exam, subscriber and view columns are needed, and they never contain commas.
+  const lines = text.trim().split(/\r?\n/), head = lines.shift().split(',');
+  const rows = lines.map(l => {
+    const cells = l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g).map(c => c.replace(/,$/, ''));
+    return Object.fromEntries(head.map((h, i) => [h, cells[i]]));
+  });
+  const last = rows.map(r => r.date).sort().pop();
+  document.querySelector('#stamp').textContent = `Daily public stats · last snapshot ${last}`;
+  document.querySelectorAll('[data-cat]').forEach(a => {
+    const c = a.dataset.cat;
+    const mine = rows.filter(r => r.date === last && (r.exam === c || (r.exam === 'Both' && (c === 'JEE' || c === 'NEET'))));
+    const sum = k => mine.reduce((t, r) => t + Number(r[k] || 0), 0);
+    a.querySelector('dl').innerHTML = [['Channels', mine.length], ['Subscribers', nf.format(sum('subscribers'))], ['Total views', nf.format(sum('views'))]]
+      .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  });
+}).catch(() => {});
+</script>
+</body></html>

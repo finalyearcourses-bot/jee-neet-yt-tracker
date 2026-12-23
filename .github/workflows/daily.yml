@@ -35,7 +35,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp site/index.html _site/
+          cp site/index.html site/style.css _site/
           cp site/dashboard.html _site/jee.html
           cp site/dashboard.html _site/neet.html
           cp site/dashboard.html _site/foundation.html
