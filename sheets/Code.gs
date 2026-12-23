@@ -3,7 +3,7 @@
  * Extensions > Apps Script, paste this, set BASE, then run setup() once.
  * The repository must be public.
  */
-const BASE = 'https://raw.githubusercontent.com/OWNER/REPO/main/data/';
+const BASE = 'https://raw.githubusercontent.com/finalyearcourses-bot/jee-neet-yt-tracker/main/data/';
 
 function refresh() {
   const history = load_('channel_daily.csv', 'History');
@@ -31,6 +31,8 @@ function load_(file, tab) {
   const book = SpreadsheetApp.getActive();
   const sheet = book.getSheetByName(tab) || book.insertSheet(tab);
   sheet.clearContents();
+  // A new tab has 1000 rows; the video list is longer than that.
+  if (sheet.getMaxRows() < safe.length) sheet.insertRowsAfter(sheet.getMaxRows(), safe.length - sheet.getMaxRows());
   sheet.getRange(1, 1, safe.length, safe[0].length).setValues(safe);
   sheet.setFrozenRows(1);
   return rows;
