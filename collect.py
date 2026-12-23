@@ -104,6 +104,7 @@ def main():
             # A near-empty channel is almost always someone else holding a look-alike handle.
             missing.append(c["handle"])
             continue
+        c["name"] = c["name"] or ch["snippet"]["title"].strip()
         daily.append({**c, "date": today, "yt_title": ch["snippet"]["title"],
                       "subscribers": "" if st.get("hiddenSubscriberCount") else st.get("subscriberCount", ""),
                       "views": st.get("viewCount", 0), "videos": st.get("videoCount", 0)})
