@@ -12,11 +12,32 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 API = "https://www.googleapis.com/youtube/v3/"
 IST = timezone(timedelta(hours=5, minutes=30))
-WINDOW_DAYS = 90
+WINDOW_DAYS = 90  # videos kept one by one
+MONTHS = 13       # calendar months summarised in monthly.csv, current one included
 SHORT_MAX_SECONDS = 180  # the API has no Shorts flag, so length is the proxy
 
 DAILY = ["date", "handle", "name", "exam", "brand", "yt_title", "subscribers", "views", "videos"]
 VIDEO = ["handle", "video_id", "title", "published", "type", "seconds", "views", "likes", "comments"]
+
+MONTHLY = ["handle", "month", "uploads", "long", "short", "live", "views", "likes"]
+
+
+def months_back(now, n):
+    """Midnight IST on the 1st of the month n months before now."""
+    y, m = divmod(now.year * 12 + now.month - 1 - n, 12)
+    return datetime(y, m + 1, 1, tzinfo=IST)
+
+
+def monthly_rows(videos):
+    out = {}
+    for v in videos:
+        month = datetime.fromisoformat(v["published"].replace("Z", "+00:00")).astimezone(IST).strftime("%Y-%m")
+        r = out.setdefault((v["handle"], month), dict(handle=v["handle"], month=month, uploads=0, long=0, short=0, live=0, views=0, likes=0))
+        r["uploads"] += 1
+        r[v["type"].lower()] += 1
+        r["views"] += int(v["views"] or 0)
+        r["likes"] += int(v["likes"] or 0)
+    return [out[k] for k in sorted(out)]
 
 
 def get(resource, **params):
@@ -68,7 +89,8 @@ def write(path, fields, rows):
 def main():
     now = datetime.now(timezone.utc)
     today = now.astimezone(IST).date().isoformat()
-    cutoff = (now - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    recent = (now - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cutoff = months_back(now.astimezone(IST), MONTHS - 1).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(ROOT / "channels.csv", encoding="utf-8") as f:
         channels = list(csv.DictReader(f))
     daily, videos, missing = [], [], []
@@ -95,7 +117,7 @@ def main():
                                "seconds": seconds(v["contentDetails"].get("duration")),
                                "views": s.get("viewCount", ""), "likes": s.get("likeCount", ""),
                                "comments": s.get("commentCount", "")})
-        print(f"{c['handle']:28} -> {ch['snippet']['title']!r}, {st.get('subscriberCount')} subs, {len(ids)} recent videos")
+        print(f"{c['handle']:28} -> {ch['snippet']['title']!r}, {st.get('subscriberCount')} subs, {len(ids)} videos in {MONTHS} months")
     if not daily:
         sys.exit("No channel resolved; nothing written.")
 
@@ -106,7 +128,8 @@ def main():
         with open(history, encoding="utf-8") as f:
             old = [r for r in csv.DictReader(f) if r["date"] != today]  # re-runs replace today
     write(history, DAILY, old + daily)
-    write(DATA / "videos.csv", VIDEO, videos)
+    write(DATA / "videos.csv", VIDEO, [v for v in videos if v["published"] >= recent])
+    write(DATA / "monthly.csv", MONTHLY, monthly_rows(videos))
     if missing:
         print("NOT FOUND (fix the handle in channels.csv): " + ", ".join(missing))
 
