@@ -2,11 +2,17 @@
  * Mirrors the collector's CSVs into this Google Sheet and lays them out.
  * Extensions > Apps Script, paste this, then run setup() once.
  * After that it refreshes itself every four hours.
+ *
+ * Backup for GitHub's unreliable timer: if today's data is missing after 6 am IST,
+ * it asks GitHub to collect it. This needs a fine-grained token (this repository
+ * only, Actions: read and write) in Project Settings > Script properties as
+ * GITHUB_TOKEN. Anyone who can edit the Sheet can read it.
  */
 const BASE = 'https://raw.githubusercontent.com/finalyearcourses-bot/jee-neet-yt-tracker/main/data/';
 
 const CATEGORIES = ['JEE', 'NEET', 'Foundation', 'Olympiad', 'Boards', 'CUET'];
 const COLORS = { JEE: '#3b4fd8', NEET: '#0b7a62', Foundation: '#b4531a', Olympiad: '#7b2fb5', Boards: '#1563a8', CUET: '#a8275a' };
+const WORKFLOW = 'https://api.github.com/repos/finalyearcourses-bot/jee-neet-yt-tracker/actions/workflows/daily.yml/dispatches';
 const HOME = '#1f2440';
 const STRIPE = '#f4f6fb';
 // Indian digit grouping: 12,34,56,789
@@ -22,6 +28,32 @@ function refresh() {
   CATEGORIES.forEach(c => buildSummary_(data, c));
   CATEGORIES.forEach(c => buildMonths_(data, objects_(monthly), c));
   arrange_();
+  // Last, so that a token problem never stops the Sheet from updating.
+  const today = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+  const hour = Number(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'H'));
+  if (hour >= 6 && data[data.length - 1].date < today) askGitHubToCollect_();
+}
+
+// Run this by hand once to check the token.
+function testBackup() {
+  askGitHubToCollect_();
+  console.log('OK: GitHub accepted the request. A new run appears under Actions.');
+}
+
+function askGitHubToCollect_() {
+  const token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token) throw new Error('Add GITHUB_TOKEN under Project Settings > Script properties.');
+  const reply = UrlFetchApp.fetch(WORKFLOW, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token.trim(), Accept: 'application/vnd.github+json' },
+    payload: JSON.stringify({ ref: 'main' }),
+    muteHttpExceptions: true
+  });
+  // A thrown error makes Google email the owner, so an expired token gets noticed.
+  if (reply.getResponseCode() >= 300) {
+    throw new Error('GitHub refused (' + reply.getResponseCode() + '). Check that the token has not expired. ' + reply.getContentText());
+  }
 }
 
 function setup() {
@@ -29,6 +61,8 @@ function setup() {
     .filter(t => t.getHandlerFunction() === 'refresh')
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('refresh').timeBased().everyHours(4).create();
+  // Fixed morning times: the first asks for the data, the second brings it in.
+  [6, 8].forEach(h => ScriptApp.newTrigger('refresh').timeBased().everyDays(1).atHour(h).inTimezone('Asia/Kolkata').create());
   refresh();
 }
 
